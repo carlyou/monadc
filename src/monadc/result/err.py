@@ -85,7 +85,7 @@ class Err(Result[T, E]):
 
     def flatten(self) -> 'Result[Any, E]':
         # Err values are unchanged by flatten
-        return self  # type: ignore[return-value]
+        return self
 
     def transpose(self) -> 'Any':  # Returns Option[Result[T, E]]
         # Err values transpose to Some(Err(...))

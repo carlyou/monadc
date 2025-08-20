@@ -86,9 +86,9 @@ class Ok(Result[T, E]):
     def flatten(self) -> 'Result[Any, E]':
         # If the Ok value is itself a Result, unwrap it
         if isinstance(self._value, Result):
-            return self._value  # type: ignore[return-value]
+            return self._value
         # Otherwise return self unchanged
-        return self  # type: ignore[return-value]
+        return self
 
     def transpose(self) -> 'Any':  # Returns Option[Result[T, E]]
         # If the Ok value is an Option, transpose Result[Option[T], E] to Option[Result[T, E]]

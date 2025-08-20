@@ -1,4 +1,4 @@
-from typing import Callable, Union, Any, Optional, Iterator
+from typing import Callable, Union, Any, Optional, Iterator, cast
 from .option import Option, T, U, V, E
 from .nil import Nil
 
@@ -29,14 +29,14 @@ class Some(Option[T]):
     def flatten(self) -> Option[Any]:
         """Flatten Option[Option[T]] to Option[T]."""
         if isinstance(self._value, Option):
-            return self._value  # type: ignore[return-value]
-        return self  # type: ignore[return-value]
+            return self._value
+        return self
 
     def transpose(self) -> Any:  # Returns Result[Option[T], E]
         """Rust-style: Transpose Option[Result[T, E]] to Result[Option[T], E]."""
-        from ..result import Ok
+        from ..result import Ok, Result
         # If the value is a Result, transpose it
-        if hasattr(self._value, 'is_ok') and callable(getattr(self._value, 'is_ok')):
+        if isinstance(self._value, Result):
             if self._value.is_ok():
                 return Ok(Some(self._value.unwrap()))
             else:
@@ -119,15 +119,15 @@ class Some(Option[T]):
 
     def get_or_insert(self, value: T) -> T:
         """Rust-style: Get the value (ignore insert since Some has value)."""
-        return self._value  # type: ignore[no-any-return]
+        return self._value
 
     def get_or_insert_with(self, func: Callable[[], T]) -> T:
         """Rust-style: Get the value (don't call func since Some has value)."""
-        return self._value  # type: ignore[no-any-return]
+        return self._value
 
     def insert(self, value: T) -> T:
         """Rust-style: Return the inserted value (for Some, return current value)."""
-        return self._value  # type: ignore[no-any-return]
+        return self._value
 
     def map_or(self, default: U, func: Callable[[T], U]) -> U:
         """Rust-style: Apply func to Some value."""
@@ -198,7 +198,7 @@ class Some(Option[T]):
 
     def contains(self, value: Any) -> bool:
         """Scala-style: True if Option contains the specified value."""
-        return self._value == value  # type: ignore[no-any-return]
+        return cast(bool, self._value == value)
 
     def non_empty(self) -> bool:
         """Scala-style: True since Some is not empty."""
@@ -206,11 +206,11 @@ class Some(Option[T]):
 
     def or_null(self) -> Optional[T]:
         """Scala-style: Return value since Some is defined."""
-        return self._value  # type: ignore[no-any-return]
+        return self._value
 
     def or_none(self) -> Optional[T]:
         """Return value since Some is defined. Alias for or_null."""
-        return self._value  # type: ignore[no-any-return]
+        return self._value
 
     def to_list(self) -> list[T]:
         return [self._value]
@@ -231,7 +231,7 @@ class Some(Option[T]):
 
     def __eq__(self, other: object) -> bool:
         if isinstance(other, Some):
-            return self._value == other._value  # type: ignore[no-any-return]
+            return cast(bool, self._value == other._value)
         # Some is never equal to Nil or other types
         return False
 

@@ -157,5 +157,5 @@ class Left(Either[L, R]):
     def or_else(self, other: Union['Either[L, U]', Callable[[], 'Either[L, U]']]) -> 'Either[L, Union[R, U]]':
         # Return other since this is a Left
         if callable(other):
-            return other()
-        return other
+            return cast('Either[L, Union[R, U]]', other())
+        return cast('Either[L, Union[R, U]]', other)
