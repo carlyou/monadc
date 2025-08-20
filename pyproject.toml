@@ -23,12 +23,11 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/your-username/monadc"
-Repository = "https://github.com/your-username/monadc.git"
-Issues = "https://github.com/your-username/monadc/issues"
+Homepage = "https://github.com/carlyou/monadc"
+Repository = "https://github.com/carlyou/monadc.git"
+Issues = "https://github.com/carlyou/monadc/issues"
 
 [project.optional-dependencies]
-underscorec = ["underscorec"]
 dev = ["pytest>=7.0.0", "pytest-cov>=4.0.0"]
 
 [build-system]
