@@ -125,7 +125,7 @@ class TestDecoratorIntegration:
 
     def test_decorated_functions_with_utilities(self):
         """Test decorated functions working with utility functions."""
-        from monadc import from_dict_get
+        from monadc import Option
 
         @try_
         def process_user_age(age_str: str) -> int:
@@ -136,8 +136,8 @@ class TestDecoratorIntegration:
 
         user_data = {"age": "25", "name": "Alice"}
 
-        # Note: from_dict_get returns Option, so we need to convert to Try for chaining
-        age_option = from_dict_get(user_data, "age")
+        # Using idiomatic Option pattern instead of utility function
+        age_option = Option(user_data.get("age"))
         if age_option.is_defined():
             result = (process_user_age(age_option.get())
                      .map(lambda age: f"Age: {age}"))
@@ -148,7 +148,7 @@ class TestDecoratorIntegration:
 
         # Test with invalid age
         invalid_data = {"age": "invalid", "name": "Bob"}
-        age_option2 = from_dict_get(invalid_data, "age")
+        age_option2 = Option(invalid_data.get("age"))
         if age_option2.is_defined():
             result2 = process_user_age(age_option2.get())
             assert isinstance(result2, Failure)

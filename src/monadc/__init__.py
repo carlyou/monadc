@@ -36,10 +36,10 @@ Example usage:
     error = Err("failed")
     value = success.unwrap_or("default")
 
-    # Utility functions for common patterns
-    config_val = from_dict_get(config, "timeout", 30)
-    attr_val = from_getattr(obj, "property", "default")
-    computed = from_callable(lambda: expensive_computation())
+    # Idiomatic patterns using monad interoperability
+    config_val = Option(config.get("timeout", 30))
+    attr_val = Try(lambda: obj.property).to_option()
+    computed = Try(lambda: expensive_computation()).to_option()
 """
 
 # Option monad (Scala-inspired)
@@ -53,7 +53,7 @@ from .try_ import Try, Success, Failure
 
 # Result monad (Rust-inspired)
 from .result import Result, Ok, Err
-from .utils import from_callable, from_dict_get, from_getattr
+# Note: Utility functions removed in favor of idiomatic monad patterns
 from .decorators import option, try_decorator, try_, result
 
 __version__ = "0.1.0"
@@ -75,10 +75,10 @@ __all__ = [
     # Result monad
     "Result", "Ok", "Err",
 
-    # Utility functions for common patterns
-    "from_callable",  # from_callable(lambda: func())
-    "from_dict_get",  # from_dict_get(dict, key, default)
-    "from_getattr",   # from_getattr(obj, attr, default)
+    # Note: Utility functions removed - use idiomatic patterns:
+    # Old: from_callable(lambda: func()) -> New: Try(lambda: func()).to_option()
+    # Old: from_dict_get(dict, key) -> New: Option(dict.get(key))
+    # Old: from_getattr(obj, attr) -> New: Try(lambda: obj.attr).to_option()
 
     # Decorators for automatic monad wrapping
     "option",         # @option - wrap returns in Option, exceptions propagate

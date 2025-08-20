@@ -1,43 +1,76 @@
-# optionc
+# monadc
 
-A Scala-inspired Option type for Python, providing `Some` and `Nil` types for safe handling of nullable values with functional programming patterns.
+Comprehensive functional programming monads for Python - Option, Either, Try, Result types with full MyPy support and dual Scala/Rust APIs.
 
 ## Installation
 
 ```bash
-pip install optionc
+pip install monadc
 ```
 
 ## Quick Start
 
 ```python
-from optionc import Option, Some, Nil
+from monadc import Option, Some, Nil, Result, Ok, Err, Either, Left, Right
 
-# Create options (Scala-like)
+# Option monad - safe null handling
 user_email = Option("john@example.com")  # Some("john@example.com")
 empty_value = Option(None)               # Nil()
 
-# Direct construction
-valid_user = Some("alice@example.com")
-no_user = Nil()
-
-# Safe transformations
+# Safe transformations with dual API support
 result = (user_email
-          .map(str.upper)
-          .filter(lambda s: '@' in s)
-          .map(lambda s: s.split('@')[1]))
+          .map(str.upper)                # Scala-style
+          .and_then(lambda s: Some(s.split('@')[1]))  # Rust-style  
+          .filter(lambda s: 'EXAMPLE' in s))
 
-print(result.get_or_else("unknown"))  # "EXAMPLE.COM"
+print(result.unwrap_or("unknown"))      # "EXAMPLE.COM"
+
+# Result monad - error handling
+def divide(a: int, b: int) -> Result[float, str]:
+    return Ok(a / b) if b != 0 else Err("Division by zero")
+
+success = divide(10, 2).map(lambda x: x * 2)  # Ok(10.0)
+failure = divide(10, 0).map(lambda x: x * 2)  # Err("Division by zero")
+
+# Either monad - union types
+user_data = Right("valid@email.com").map(str.upper)  # Right("VALID@EMAIL.COM")
+error_case = Left("Invalid input")                   # Left("Invalid input")
+
+# Pattern matching (Python 3.10+) - A major feature!
+def handle_user_input(user_input: str) -> str:
+    user_option = Option(user_input.strip() if user_input else None)
+    
+    match user_option:
+        case Some(name) if len(name) > 0:
+            return f"Hello, {name}!"
+        case Some(""):
+            return "Name cannot be empty"
+        case Nil():
+            return "Please provide a name"
+
+print(handle_user_input("Alice"))  # Hello, Alice!
+print(handle_user_input(""))       # Please provide a name
+
+# Result pattern matching with exception handling
+computation = Try(lambda: 100 / int(user_input or "0"))
+
+match computation:
+    case Success(result):
+        print(f"Calculation result: {result}")
+    case Failure(ZeroDivisionError()):
+        print("Cannot divide by zero!")
+    case Failure(ValueError()):
+        print("Invalid number format")
 ```
 
-## Core Usage
+## Core Monads
 
-### Creating Options
+### Option Monad - Null Safety
 
 ```python
-from optionc import Option, Some, Nil
+from monadc import Option, Some, Nil
 
-# From values
+# Factory constructor
 Option("hello")     # Some("hello")
 Option(42)          # Some(42)
 Option(None)        # Nil()
@@ -48,88 +81,283 @@ Some("direct")      # Some("direct")
 Nil()              # Nil()
 ```
 
-### Transformations
+### Result Monad - Error Handling
 
 ```python
-# Safe mapping
-result = Some(5).map(lambda x: x * 2)  # Some(10)
-empty = Nil().map(lambda x: x * 2)     # Nil()
+from monadc import Result, Ok, Err
 
-# Filtering
-Some(10).filter(lambda x: x > 5)       # Some(10)
-Some(3).filter(lambda x: x > 5)        # Nil()
+# Successful results
+success = Ok("data")
+processed = success.map(str.upper)  # Ok("DATA")
 
-# Flat mapping for nested operations
-def divide_by_two(x):
-    return Some(x / 2) if x % 2 == 0 else Nil()
+# Error results
+error = Err("failed")
+no_change = error.map(str.upper)    # Err("failed")
 
-Some(8).flat_map(divide_by_two)        # Some(4.0)
-Some(5).flat_map(divide_by_two)        # Nil()
+# Chaining operations
+result = (Ok(10)
+          .map(lambda x: x * 2)
+          .and_then(lambda x: Ok(x + 5))  # Ok(25)
+          .unwrap_or(0))
 ```
 
-### Exception Handling
+### Either Monad - Union Types
 
 ```python
-# Normal methods throw exceptions naturally
+from monadc import Either, Left, Right
+
+# Success case (Right-biased)
+success = Right("valid data")
+result = success.map(str.upper)     # Right("VALID DATA")
+
+# Error case
+error = Left("error message")
+no_change = error.map(str.upper)    # Left("error message")
+```
+
+### Try Monad - Exception Handling
+
+```python
+from monadc import Try, Success, Failure
+
+# Safe computation
+safe_calc = Try(lambda: 10 / 2)     # Success(5.0)
+unsafe_calc = Try(lambda: 10 / 0)   # Failure(ZeroDivisionError)
+
+# Transform successes, preserve failures
+result = safe_calc.map(lambda x: x * 2)  # Success(10.0)
+```
+
+## Dual API Support
+
+The library provides both Scala-style and Rust-style APIs for maximum flexibility:
+
+```python
+from monadc import Option, Some, Ok, Err
+
+# Scala-style API
+value = Some(5)
+result = (value
+          .map(lambda x: x * 2)
+          .filter(lambda x: x > 5)
+          .flat_map(lambda x: Some(x + 1))
+          .get_or_else(0))
+
+# Rust-style API (same functionality)
+value = Some(5)
+result = (value
+          .map(lambda x: x * 2)
+          .filter(lambda x: x > 5)
+          .and_then(lambda x: Some(x + 1))
+          .unwrap_or(0))
+
+# Mixed usage is fully supported
+result = (Ok("hello")
+          .map(str.upper)           # Common to both
+          .and_then(lambda s: Ok(s + "!"))  # Rust-style
+          .get_or_else("error"))    # Scala-style
+```
+
+## Pattern Matching (Python 3.10+)
+
+Leverage Python's structural pattern matching for elegant control flow:
+
+```python
+from monadc import Option, Some, Nil, Try, Success, Failure, Result, Ok, Err
+
+def process_user_request(user_data: dict) -> str:
+    """Demonstrate pattern matching with different monad types."""
+    
+    # Extract user info with Option
+    user_option = Option(user_data.get("name"))
+    
+    match user_option:
+        case Some(name) if len(name) > 0:
+            return f"Processing request for {name}"
+        case Some(""):
+            return "Name cannot be empty"
+        case Nil():
+            return "No user name provided"
+
+def handle_computation_result(computation_result: Try[int]) -> str:
+    """Pattern match on Try results."""
+    
+    match computation_result:
+        case Success(value) if value > 0:
+            return f"Positive result: {value}"
+        case Success(0):
+            return "Zero result"
+        case Success(value):  # negative
+            return f"Negative result: {value}"
+        case Failure(ValueError() as e):
+            return f"Value error: {e}"
+        case Failure(ZeroDivisionError()):
+            return "Division by zero!"
+        case Failure(exception):
+            return f"Unexpected error: {type(exception).__name__}"
+
+def process_api_response(response: Result[dict, str]) -> str:
+    """Pattern match on Result types."""
+    
+    match response:
+        case Ok({"status": "success", "data": data}):
+            return f"Success: {data}"
+        case Ok({"status": status}):
+            return f"Response with status: {status}"
+        case Ok(data):
+            return f"Got data: {data}"
+        case Err(error) if "timeout" in error.lower():
+            return "Request timed out - please try again"
+        case Err(error):
+            return f"API error: {error}"
+
+# Usage examples
+print(process_user_request({"name": "Alice"}))     # "Processing request for Alice"
+print(process_user_request({"name": ""}))          # "Name cannot be empty"
+print(process_user_request({}))                    # "No user name provided"
+
+# Try pattern matching
+success_computation = Try(lambda: 42)
+failure_computation = Try(lambda: 1/0)
+
+print(handle_computation_result(success_computation))  # "Positive result: 42"
+print(handle_computation_result(failure_computation))  # "Division by zero!"
+
+# Result pattern matching  
+success_response = Ok({"status": "success", "data": {"user_id": 123}})
+error_response = Err("Connection timeout occurred")
+
+print(process_api_response(success_response))      # "Success: {'user_id': 123}"
+print(process_api_response(error_response))        # "Request timed out - please try again"
+```
+
+### Advanced Pattern Matching
+
+Combine pattern matching with nested structures:
+
+```python
+def analyze_nested_data(data: Option[dict]) -> str:
+    """Pattern match on nested Option structures."""
+    
+    match data:
+        case Some({"user": {"profile": {"email": str(email)}}}):
+            return f"Found email: {email}"
+        case Some({"user": {"profile": profile}}) if "name" in profile:
+            return f"Found profile with name: {profile['name']}"
+        case Some({"user": user_data}):
+            return f"Found user data: {list(user_data.keys())}"
+        case Some(data_dict):
+            return f"Found data with keys: {list(data_dict.keys())}"
+        case Nil():
+            return "No data available"
+
+# Usage
+nested_data = Option({
+    "user": {
+        "profile": {
+            "email": "alice@example.com",
+            "name": "Alice"
+        }
+    }
+})
+
+print(analyze_nested_data(nested_data))  # "Found email: alice@example.com"
+```
+
+## Exception Handling
+
+All monads provide both safe and unsafe operation variants:
+
+```python
+from monadc import Some, Try, Ok
+
+# Normal methods propagate exceptions
 Some("hello").map(lambda s: s.nonexistent_method())  # AttributeError
 
-# Safe variants return Nil on exceptions
+# Safe variants catch exceptions
 Some("hello").map_safe(lambda s: s.nonexistent_method())  # Nil()
+Ok("hello").map_safe(lambda s: s.nonexistent_method())    # Err(AttributeError)
+
+# Try monad handles exceptions automatically
+computation = Try(lambda: risky_operation())  # Success or Failure
 
 # Available safe methods: map_safe, flat_map_safe, filter_safe, foreach_safe
 ```
 
-### Extracting Values
+## Interoperability
+
+Convert between different monad types seamlessly:
 
 ```python
-# Get with default
-Some("hello").get_or_else("default")    # "hello"
-Nil().get_or_else("default")           # "default"
+from monadc import Some, Ok, Right, Success
 
-# Get with lazy default
-Nil().get_or_else_get(lambda: compute_default())
+# Convert Option to Result
+option_val = Some("data")
+result_val = option_val.to_result("error")  # Ok("data")
 
-# Unsafe get (throws on Nil)
-Some("hello").get()                    # "hello"
-Nil().get()                           # ValueError
+# Convert Result to Either
+result_val = Ok("success")
+either_val = result_val.to_either()         # Right("success")
+
+# Chain conversions
+value = (Some("hello")
+         .to_result("missing")              # Ok("hello")
+         .map(str.upper)                    # Ok("HELLO")
+         .to_either())                      # Right("HELLO")
 ```
 
-## Utility Functions
+## Common Patterns
 
-Common patterns for creating Options from various sources:
+Idiomatic ways to create monads from various sources:
 
 ```python
-from optionc import from_callable, from_dict_get, from_getattr
+from monadc import Option, Try
 
-# From function calls
-config = from_callable(lambda: load_config_file())  # Some(config) or Nil()
+# Safe function calls
+config = Try(lambda: load_config_file()).to_option()  # Some(config) or Nil()
 
-# From dictionary access
-user_name = from_dict_get(data, "name", "anonymous")  # Some("anonymous") if key missing
+# Safe dictionary access
+user_name = Option(data.get("name"))  # Some(value) or Nil()
 
-# From object attributes
-email = from_getattr(user, "email", None)  # Some(email) or Nil()
+# Safe attribute access
+email = Try(lambda: user.email).to_option()  # Some(email) or Nil()
+
+# With default values
+user_name = Option(data.get("name") or "anonymous")  # Some("anonymous") if key missing
+
+# Exception handling with context
+result = Try(lambda: risky_operation())  # Success(result) or Failure(Exception)
+option_result = result.to_option()       # Some(result) or Nil()
 ```
 
 ### Real-World Example
 
 ```python
-from optionc import Option, from_dict_get, from_getattr
+from monadc import Option, Result, Try
 
 def process_user_data(data):
-    """Safe user data processing pipeline."""
-    return (from_dict_get(data, "user")
-            .flat_map(lambda user: from_dict_get(user, "profile"))
-            .flat_map(lambda profile: from_dict_get(profile, "email"))
-            .filter(lambda email: "@" in email)
-            .map(lambda email: email.lower())
-            .get_or_else("no-email@example.com"))
+    """Safe user data processing pipeline using multiple monads."""
+    
+    # Extract nested data safely using idiomatic patterns
+    email_option = (Option(data.get("user"))
+                   .flat_map(lambda user: Option(user.get("profile")))
+                   .flat_map(lambda profile: Option(profile.get("email")))
+                   .filter(lambda email: "@" in email))
+    
+    # Convert to Result for error context
+    email_result = email_option.to_result("Missing or invalid email")
+    
+    # Process with exception handling
+    processed = email_result.and_then(lambda email: 
+        Try(lambda: email.lower().strip()).to_result("Email processing failed"))
+    
+    return processed.unwrap_or("no-email@example.com")
 
-# Usage
+# Usage with valid data
 user_data = {
     "user": {
         "profile": {
-            "email": "ALICE@EXAMPLE.COM"
+            "email": "  ALICE@EXAMPLE.COM  "
         }
     }
 }
@@ -140,163 +368,179 @@ result = process_user_data({})         # "no-email@example.com"
 
 ## Decorators
 
-Automatically wrap function returns in Options:
+Automatically wrap function returns in monads:
 
 ### @option
 
-Returns `Some(result)` for non-None values, `Nil()` for None. Exceptions propagate normally:
+Wraps return values in Option monad:
 
 ```python
-from optionc import option
+from monadc import option
 
 @option
 def find_user(user_id: str) -> User:
     return database.get(user_id)  # Returns Option[User]
 
-@option
-def compute_discount(price: float) -> float:
-    if price < 0:
-        raise ValueError("Invalid price")
-    return price * 0.1
-
 # Usage
 user = find_user("123")  # Some(User) or Nil()
-discount = compute_discount(100.0)  # Some(10.0)
-# compute_discount(-1) raises ValueError
 ```
 
-### @option_safe
+### @result
 
-Same as `@option` but catches exceptions and returns `Nil()`:
+Wraps return values in Result monad, catching exceptions:
 
 ```python
-from optionc import option_safe
+from monadc import result
 
-@option_safe
+@result
 def parse_int(s: str) -> int:
-    return int(s)  # Some(42) or Nil() on ValueError
+    return int(s)  # Ok(42) or Err(ValueError)
 
-@option_safe
+@result
 def safe_divide(a: int, b: int) -> float:
-    return a / b  # Some(result) or Nil() on ZeroDivisionError
+    if b == 0:
+        raise ValueError("Division by zero")
+    return a / b
 
 # Usage
-result = parse_int("42")        # Some(42)
-result = parse_int("invalid")   # Nil()
-result = safe_divide(10, 2)     # Some(5.0)
-result = safe_divide(10, 0)     # Nil()
+result = parse_int("42")        # Ok(42)
+result = parse_int("invalid")   # Err(ValueError)
+result = safe_divide(10, 2)     # Ok(5.0)
+result = safe_divide(10, 0)     # Err(ValueError)
+```
+
+### @try_
+
+Wraps computations in Try monad:
+
+```python
+from monadc import try_
+
+@try_
+def risky_computation(data: str) -> float:
+    return float(data) / len(data)
+
+# Usage
+result = risky_computation("123")  # Success(0.041666...)
+result = risky_computation("")     # Failure(ZeroDivisionError)
 ```
 
 ### Decorator Chaining
 
-Decorators work seamlessly with Option methods:
+Decorators work seamlessly with monad methods:
 
 ```python
-@option_safe
+from monadc import result, Option
+
+@result
 def extract_domain(email: str) -> str:
     if "@" not in email:
         raise ValueError("Invalid email")
     return email.split("@")[1]
 
-# Chain decorated functions
+# Chain decorated functions across monads
 result = (Option("user@EXAMPLE.com")
           .map(str.lower)
-          .flat_map(lambda email: extract_domain(email))
+          .to_result("No email")
+          .and_then(extract_domain)     # Result[str, Exception]
           .map(str.upper))
 
-print(result.get())  # "EXAMPLE.COM"
+print(result.unwrap_or("UNKNOWN"))  # "EXAMPLE.COM"
 ```
 
-## Why use optionc?
+## Why use monadc?
 
-### Good for:
-- **Null safety**: Eliminate `None` checks and `AttributeError` exceptions
-- **Functional pipelines**: Chain operations without intermediate null checks
-- **API design**: Clear contracts about nullable vs non-nullable values
-- **Error handling**: Graceful degradation with safe method variants
+### Benefits:
+- **Comprehensive**: Four essential monads (Option, Either, Try, Result) in one library
+- **Type Safety**: Full MyPy support with generic types for all monads
+- **Pattern Matching**: First-class support for Python 3.10+ structural pattern matching
+- **Dual APIs**: Choose between Scala-style and Rust-style methods
+- **Interoperability**: Seamless conversion between monad types
+- **Exception Safety**: Both safe and unsafe operation variants
+- **Functional Pipelines**: Chain operations without intermediate error checks
 
 ### Integration:
-- **Type hints**: Full generic type support with `Option[T]`
-- **underscorec**: Works seamlessly with functional programming patterns
-- **Testing**: Deterministic behavior makes testing easier
-
-## Rust-Style API
-
-The library includes Rust-inspired methods with trailing underscores to avoid Python keyword conflicts:
-
-```python
-from optionc import Some, Nil
-
-some_val = Some(5)
-other = Some(10)
-nil_val = Nil()
-
-# Rust-style methods (note trailing underscore)
-some_val.and_(other)    # Some(10) - return other if self is Some
-some_val.or_(other)     # Some(5)  - return self if self is Some
-nil_val.and_(other)     # Nil()    - return Nil if self is Nil
-nil_val.or_(other)      # Some(10) - return other if self is Nil
-
-# Other Rust-style methods
-some_val.unwrap()           # 5 (like get(), but Rust naming)
-some_val.unwrap_or(0)       # 5 (like get_or_else())
-some_val.is_some()          # True
-some_val.is_none()          # False
-some_val.and_then(func)     # Like flat_map()
-```
-
-**Note**: Python syntax limitations prevent using `obj.and()` directly since `and` is a reserved keyword. The trailing underscore (`and_`, `or_`) is the standard Python convention for avoiding keyword conflicts.
+- **Type hints**: Full generic type support (e.g., `Option[T]`, `Result[T, E]`)
+- **Testing**: Deterministic behavior makes testing predictable
+- **Performance**: Lightweight implementations with minimal overhead
+- **Standards**: Follows established patterns from Scala and Rust ecosystems
 
 ## API Reference
 
-### Option Methods
+### Common Methods (All Monads)
 
 ```python
-# Checking state
-.is_defined()           # True for Some, False for Nil
-.is_empty()            # False for Some, True for Nil
+# State checking
+.is_some() / .is_ok() / .is_right() / .is_success()  # Check for success state
+.is_none() / .is_err() / .is_left() / .is_failure()  # Check for empty/error state
 
 # Transformations
-.map(func)             # Transform value if present
-.map_safe(func)        # Transform value, Nil on exception
-.flat_map(func)        # Transform and flatten nested Options
-.flat_map_safe(func)   # Flat map, Nil on exception
-.filter(predicate)     # Keep value if predicate matches
-.filter_safe(pred)     # Filter, Nil on exception
+.map(func)              # Transform success values
+.map_safe(func)         # Transform with exception handling
+.filter(predicate)      # Keep values matching condition
 
-# Extracting values
-.get()                 # Get value (throws on Nil)
-.get_or_else(default)  # Get value or default
-.get_or_else_get(func) # Get value or call function
+# Extraction (with different naming conventions)
+.get()                  # Unsafe extraction (throws on empty)
+.unwrap()              # Rust-style unsafe extraction
+.get_or_else(default)   # Scala-style with default
+.unwrap_or(default)     # Rust-style with default
 
-# Combining
-.or_else(alternative)  # Return self if Some, else alternative
-.or_else_get(func)     # Return self if Some, else call function
-
-# Side effects
-.foreach(func)         # Execute function if Some
-.foreach_safe(func)    # Execute function, ignore exceptions
+# Chaining
+.flat_map(func)         # Scala-style monadic bind
+.and_then(func)         # Rust-style monadic bind
 ```
 
-## Contributing
+### Rust-Style Methods
 
-Development setup:
+Python keyword conflicts require trailing underscores:
+
+```python
+from monadc import Some, Ok
+
+some_val = Some(5)
+other = Some(10)
+
+# Rust-style combinators
+some_val.and_(other)    # Some(10) - return other if self has value
+some_val.or_(other)     # Some(5)  - return self if self has value
+
+# Same pattern works for Result
+Ok("data").and_(Ok("other"))    # Ok("other")
+Ok("data").or_(Ok("fallback"))  # Ok("data")
+```
+
+## Installation & Development
+
+### Installation
+
+```bash
+pip install monadc
+```
+
+### Development
 
 ```bash
 # Clone and setup
-git clone https://github.com/carlyou/optionc.git
-cd optionc
+git clone https://github.com/carlyou/monadc.git
+cd monadc
 uv sync --dev
 
 # Run tests
 uv run pytest
 
 # Run tests with coverage
-uv run pytest --cov=optionc --cov-report=html
+uv run pytest --cov=monadc --cov-report=html
+
+# Type checking
+uv run mypy src/monadc
 ```
+
+## Contributing
+
+Development setup follows the instructions in CLAUDE.md. Pull requests welcome!
 
 ## Future Improvements
 
-- **Async support**: `AsyncOption` for asynchronous operations
-- **Pattern matching**: Python 3.10+ match statement integration
-- **Serialization**: JSON/pickle support for Some/Nil instances
+- **Async support**: Async variants of all monads
+- **Serialization**: JSON/pickle support for all monad instances
+- **Collection integration**: Better interop with Python itertools and collections

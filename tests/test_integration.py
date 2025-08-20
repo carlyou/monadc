@@ -6,7 +6,7 @@ Try, and utility functions in complex scenarios.
 """
 import pytest
 from monadc import (Option, Some, Nil, Either, Left, Right, Try, Success, Failure,
-                    from_callable, from_dict_get, from_getattr, option, try_)
+                    Result, Ok, Err, option, try_)
 
 
 class TestMonadConversions:
@@ -94,7 +94,7 @@ class TestRealWorldScenarios:
             result = {}
 
             # Extract and validate email
-            email_option = from_dict_get(user_data, "email")
+            email_option = Option(user_data.get("email"))
             if email_option.is_empty():
                 return Left("Missing email")
             email_try = validate_email(email_option.get())
@@ -103,7 +103,7 @@ class TestRealWorldScenarios:
             result["email"] = email_try.get()
 
             # Extract and validate age
-            age_option = from_dict_get(user_data, "age")
+            age_option = Option(user_data.get("age"))
             if age_option.is_empty():
                 return Left("Missing age")
             age_try = validate_age(age_option.get())
@@ -112,7 +112,7 @@ class TestRealWorldScenarios:
             result["age"] = age_try.get()
 
             # Optional name processing
-            name_result = from_dict_get(user_data, "name")
+            name_result = Option(user_data.get("name"))
             result["name"] = name_result.get_or_else("Anonymous")
 
             return Right(result)
@@ -163,7 +163,7 @@ class TestRealWorldScenarios:
 
         def extract_database_config(config: dict) -> Option[dict]:
             """Extract database configuration."""
-            return (from_dict_get(config, "database_url")
+            return (Option(config.get("database_url"))
                    .map(lambda url: {"url": url, "type": "postgresql"}))
 
         def process_config_file(filename: str) -> Either[str, dict]:
@@ -184,7 +184,7 @@ class TestRealWorldScenarios:
             # Build final config
             final_config = {
                 "database": db_config.get(),
-                "api_key": from_dict_get(config, "api_key").get_or_else("default_key")
+                "api_key": Option(config.get("api_key")).get_or_else("default_key")
             }
 
             return Right(final_config)
@@ -205,7 +205,7 @@ class TestRealWorldScenarios:
             parsed = {}
 
             # Required user_id
-            user_id_opt = from_dict_get(params, "user_id")
+            user_id_opt = Option(params.get("user_id"))
             if user_id_opt.is_empty():
                 return Left("Missing required parameter: user_id")
 
@@ -217,7 +217,7 @@ class TestRealWorldScenarios:
             parsed["user_id"] = user_id_try.get()
 
             # Optional limit with default
-            limit_opt = (from_dict_get(params, "limit")
+            limit_opt = (Option(params.get("limit"))
                         .map(lambda x: Try(lambda: int(x)))
                         .filter(lambda t: t.is_success())
                         .map(lambda t: t.get())
